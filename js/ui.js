@@ -49,10 +49,12 @@ const UI = {
   },
 
   updateTouchVisibility() {
+    // стики видны ТОЛЬКО в тач-режиме и только в бою;
+    // нажатие клавиши/геймпада мгновенно их прячет
     const tc = this.$('touch-controls');
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const inGame = !this.$('hud').classList.contains('hidden');
-    tc.classList.toggle('hidden', !(coarse && inGame));
+    const touchMode = document.body.dataset.input === 'touch';
+    tc.classList.toggle('hidden', !(touchMode && inGame));
   },
 
   setInputMode(mode) {
@@ -60,6 +62,7 @@ const UI = {
     const el = this.$('input-badge');
     if (el) el.textContent = 'Управление: ' + label;
     document.body.dataset.input = mode;
+    this.updateTouchVisibility();
   },
 
   toast(tag, title, desc) {
@@ -194,7 +197,7 @@ const UI = {
     this.game.startRun(charId);
     const s = Save.get();
     if (!s.seenHelp) {
-      this.toast('🕹 Как играть', ' WASD / стрелки — движение', 'IJKL / стрелки — стрельба · E — бомба · Q — активка · Esc — пауза');
+      this.toast('🕹 Как играть', 'WASD — движение', 'Стрелки / IJKL — стрельба · E — бомба · Q — активка · Esc — пауза');
       s.seenHelp = true;
       Save.save();
     }

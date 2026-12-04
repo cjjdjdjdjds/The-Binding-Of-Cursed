@@ -190,6 +190,28 @@ await sleep(200);
 key('KeyI', 'keyup');
 check('стрельба вверх работает (I)', GAME.tears.length > tears0);
 
+console.log('— РАЗДЕЛЕНИЕ КЛАВИШ WASD/СТРЕЛКИ —');
+GAME.tears.length = 0;
+const xA = GAME.player.x;
+key('ArrowRight');
+await sleep(280);
+key('ArrowRight', 'keyup');
+check('стрелки НЕ двигают игрока', Math.abs(GAME.player.x - xA) < 6);
+check('стрелки стреляют', GAME.tears.length > 0);
+GAME.tears.length = 0;
+key('KeyD');
+await sleep(280);
+key('KeyD', 'keyup');
+check('WASD не стреляет', GAME.tears.length === 0);
+check('на клавиатуре тач-джойстики скрыты', document.getElementById('touch-controls').classList.contains('hidden'));
+document.body.dataset.input = 'touch';
+window.UI.updateTouchVisibility();
+check('в тач-режиме стики показываются', !document.getElementById('touch-controls').classList.contains('hidden'));
+key('KeyW');
+key('KeyW', 'keyup');
+await sleep(60);
+check('клавиатура мгновенно прячет стики', document.getElementById('touch-controls').classList.contains('hidden'));
+
 console.log('— БОМБА И СЕКРЕТКА —');
 const bombs0 = GAME.runStats.bombs;
 GAME.placeBomb();
@@ -301,9 +323,9 @@ check('retry начал новый ран', GAME.state === 'playing' && GAME.flo
 check('новый ран: снова 0/1/0', GAME.runStats.coins === 0 && GAME.runStats.bombs === 1 && GAME.runStats.keys === 0);
 
 console.log('— ТАЧ-ДЖОЙСТИКИ —');
-window.matchMedia = (q) => ({ matches: /pointer:\s*coarse/.test(q), media: q });
+document.body.dataset.input = 'touch';
 window.UI.updateTouchVisibility();
-check('тач-контролы видны на coarse-устройстве', !document.getElementById('touch-controls').classList.contains('hidden'));
+check('тач-контролы видны в тач-режиме', !document.getElementById('touch-controls').classList.contains('hidden'));
 const firePtr = (el, type, x, y, id) => {
   const ev = new window.Event(type, { bubbles: true });
   ev.pointerId = id; ev.clientX = x; ev.clientY = y;

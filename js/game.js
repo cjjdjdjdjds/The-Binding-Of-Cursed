@@ -107,10 +107,10 @@ class Game {
     let m = 'kb';
     if (this.lastInput.pad === now) m = 'pad';
     else if (this.lastInput.touch === now) m = 'touch';
-    if (m !== this.inputMode) {
-      this.inputMode = m;
-      this.ui.setInputMode(m);
-    }
+    // UI синхронизируем всегда (даже без смены режима) — бейдж и стики
+    // не могут «застрять» в неправильном состоянии
+    if (m !== this.inputMode) this.inputMode = m;
+    this.ui.setInputMode(m);
   }
 
   /* ================= запуск / конец рана ================= */
@@ -222,11 +222,12 @@ class Game {
 
   /* ================= ввод ================= */
   inputVector() {
+    // WASD — только ходьба; стрелки — только стрельба (см. shootVector)
     let vx = 0, vy = 0;
-    if (this.keys['KeyW'] || this.keys['ArrowUp']) vy -= 1;
-    if (this.keys['KeyS'] || this.keys['ArrowDown']) vy += 1;
-    if (this.keys['KeyA'] || this.keys['ArrowLeft']) vx -= 1;
-    if (this.keys['KeyD'] || this.keys['ArrowRight']) vx += 1;
+    if (this.keys['KeyW']) vy -= 1;
+    if (this.keys['KeyS']) vy += 1;
+    if (this.keys['KeyA']) vx -= 1;
+    if (this.keys['KeyD']) vx += 1;
     if (this.touchDir.x || this.touchDir.y) { vx = this.touchDir.x; vy = this.touchDir.y; }
     // геймпад: левый стик / крестовина
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
