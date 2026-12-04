@@ -6,14 +6,35 @@
 // глобальное состояние (опции читаются отовсюду)
 window.G = {
   Options: Save.get().options,
-  version: '1.0',
+  version: '1.0.4',
 };
+
+/* ---------- страховка от «пустого экрана»: любые ошибки видно ---------- */
+function showFatalOverlay(msg) {
+  let el = document.getElementById('fatal-overlay');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fatal-overlay';
+    el.style.cssText =
+      'position:fixed;inset:0;z-index:9999;background:#0a0506;color:#c22f2f;' +
+      'font:10px/1.8 monospace;padding:24px;overflow:auto;white-space:pre-wrap;';
+    (document.body || document.documentElement).appendChild(el);
+  }
+  el.textContent = '⚠ ОШИБКА ИГРЫ\n\n' + msg + '\n\n(напиши этот текст разработчику)';
+}
+window.addEventListener('error', (e) => {
+  showFatalOverlay((e.message || 'неизвестная ошибка') + '\n' + (e.filename || '') + ':' + (e.lineno || ''));
+});
+window.addEventListener('unhandledrejection', (e) => {
+  showFatalOverlay('Promise: ' + ((e.reason && e.reason.message) || String(e.reason)));
+});
 
 function boot() {
   if (window.__bocBooted) return;
   window.__bocBooted = true;
 
-  Assets.load(() => {
+  try {
+    Assets.load(() => {
     const canvas = document.getElementById('game-canvas');
     const game = new Game(canvas, UI);
     UI.game = game;
@@ -33,7 +54,10 @@ function boot() {
     window.addEventListener('resize', fit);
     fit();
     window.addEventListener('orientationchange', fit);
-  });
+    });
+  } catch (e) {
+    showFatalOverlay((e && e.message) || String(e) + '\n' + ((e && e.stack) || ''));
+  }
 }
 
 if (document.readyState === 'loading') {

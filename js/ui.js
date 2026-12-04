@@ -21,9 +21,19 @@ const UI = {
 
     SFX.setVolume(G.Options.volume);
 
-    // автодетект устройства
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    // автодетект устройства: coarse-указатель ИЛИ любой мультитач
+    const coarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      (navigator.maxTouchPoints > 0);
     this.setInputMode(coarse ? 'touch' : 'kb');
+
+    // гибридные устройства (тач-скрин ноутбуки, планшеты с клавиатурой):
+    // как только пользователь коснулся экрана — включаем тач-режим и стики
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        this.setInputMode('touch');
+        this.updateTouchVisibility();
+      }
+    }, { passive: true });
 
     this.showScreen('screen-title');
     SFX.startMusic();
