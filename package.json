@@ -1,6 +1,6 @@
 {
   "name": "the-binding-of-cursed",
-  "version": "1.0.0",
+  "version": "1.0.8",
   "description": "Веб-рогалик в духе The Binding of Isaac: 6 подземелий, 3 персонажа, секретные комнаты, боссы, ачивки.",
   "scripts": {
     "test": "node test/smoke.test.mjs",

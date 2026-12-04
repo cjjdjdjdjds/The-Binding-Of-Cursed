@@ -113,6 +113,9 @@ check('нет JS-ошибок при загрузке', jsErrors.length === 0);
 if (jsErrors.length) console.log(jsErrors);
 check('GAME создан', !!window.GAME);
 check('Assets загружены', window.Assets.loadedCount > 0);
+check('все иконки артефактов пригодны для drawImage (битые растеризованы)',
+  Object.keys(window.Assets.img).filter((k) => k.startsWith('item_'))
+    .every((k) => window.Assets.usable(k)));
 check('титульный экран виден', !document.getElementById('screen-title').classList.contains('hidden'));
 check('HUD скрыт', document.getElementById('hud').classList.contains('hidden'));
 check('13 достижений в конфиге', window.ACHIEVEMENTS.length === 13);
@@ -334,6 +337,15 @@ check('активка взята', GAME.player.active === 'curse' && GAME.player
 GAME.useActive();
 check('активка сработала и разрядилась', GAME.player.activeCharge === 0);
 check('слёзы после активки появились', GAME.tears.length >= 12);
+
+console.log('— ЗАЩИТА ОТ БИТЫХ ИКОНОК —');
+check('выдача артефакта + рендер не падают (все 12 видов)', (() => {
+  try {
+    const kinds = ['broccoli', 'tomato', 'boot', 'coffee', 'glasses', 'onion', 'meat', 'halo', 'nail', 'voodoo', 'curse', 'bone'];
+    kinds.forEach((k) => { GAME.grantItem(k); GAME.render(); });
+    return true;
+  } catch (e) { console.log('   err:', e.message); return false; }
+})());
 
 console.log('— СМЕРТЬ И ЭКРАНЫ —');
 GAME.player.invuln = 0;

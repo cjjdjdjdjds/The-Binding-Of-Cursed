@@ -636,9 +636,13 @@ function drawDevilStatue(x, cx, cy, t) {
 function drawItemIcon(kind, x, cx, cy, scale, t) {
   const size = 40 * (scale || 1);
   const img = window.Assets && Assets.img['item_' + kind];
-  if (img) {
-    x.drawImage(img, cx - size / 2, cy - size / 2, size, size);
-    return;
+  if (img && Assets.usable('item_' + kind)) {
+    try {
+      x.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+      return;
+    } catch (e) {
+      /* картинка сломалась уже после загрузки — рисуем процедурно ниже */
+    }
   }
   const s = scale || 1;
   const P = (ox, oy, w, h, col) => px(x, cx + ox * s, cy + oy * s, w * s, h * s, col);
