@@ -112,25 +112,59 @@ function generateFloor(floorIdx) {
   bossCell.kind = 'boss';
   bossCell.boss = pick(BOSS_POOL[floorIdx] || ['monstro']);
 
-  // --- сокровищница и магазин: на обычных комнатах средней дальности ---
+  // --- сокровищница и магазин: ОТДЕЛЬНЫЕ ТУПИКИ (как в Isaac).
+  //     Запертая дверь сокровищницы никогда не стоит на пути к боссу:
+  //     у тупика ровно одна дверь, объехать его всегда можно. ---
   const normals = [];
   distMap.forEach((d, k) => {
     const r = rooms.get(k);
     if (r.kind === 'normal') normals.push({ r, d });
   });
-  const sorted = normals.sort((a, b) => a.d - b.d);
-  if (sorted.length >= 2) {
-    sorted[0].r.kind = 'treasure';
+
+  const findDeadEndSpot = (want) => {
+    const spots = [];
+    normals.forEach(({ r, d }) => {
+      if (r.kind !== 'normal') return;
+      for (const dir of DIR_ORDER) {
+        const nx = r.gx + DIRS[dir][0], ny = r.gy + DIRS[dir][1];
+        if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+        if (rooms.has(key(nx, ny))) continue;
+        // у клетки должен быть ровно ОДИН сосед — комната r (гарантия тупика)
+        let n = 0;
+        for (const dd of DIR_ORDER) {
+          if (rooms.has(key(nx + DIRS[dd][0], ny + DIRS[dd][1]))) n++;
+        }
+        if (n === 1) spots.push({ gx: nx, gy: ny, dist: d });
+      }
+    });
+    if (!spots.length) return null;
+    if (want === 'far') spots.sort((a, b) => b.dist - a.dist);            // сокровищница — подальше
+    else spots.sort((a, b) => Math.abs(a.dist - 2.5) - Math.abs(b.dist - 2.5)); // магазин — у входа
+    return spots[0];
+  };
+
+  let lockedTreasure = false;
+  const tSpot = findDeadEndSpot('far');
+  if (tSpot) {
+    rooms.set(key(tSpot.gx, tSpot.gy), makeRoom(tSpot.gx, tSpot.gy, 'treasure'));
+    lockedTreasure = true;
+  } else {
+    // редчайший fallback — тупиков нет: тогда сокровищницу НЕ запираем
+    const freeN = normals.filter((s) => s.r.kind === 'normal').sort((a, b) => b.d - a.d);
+    if (freeN.length) freeN[0].r.kind = 'treasure';
   }
-  if (sorted.length >= 3) {
-    sorted[sorted.length - 2].r.kind = 'shop';
-  } else if (sorted.length >= 2) {
-    sorted[1].r.kind = 'shop';
+  const sSpot = findDeadEndSpot('near');
+  if (sSpot) {
+    rooms.set(key(sSpot.gx, sSpot.gy), makeRoom(sSpot.gx, sSpot.gy, 'shop'));
+  } else {
+    const freeN2 = normals.filter((s) => s.r.kind === 'normal').sort((a, b) => a.d - b.d);
+    if (freeN2.length >= 2) freeN2[1].r.kind = 'shop';
+    else if (freeN2.length === 1) freeN2[0].r.kind = 'shop';
   }
 
   // --- слот-машина: в 40% этажей отдельная комнатка ---
   if (chance(0.4)) {
-    const free = sorted.filter((s) => s.r.kind === 'normal');
+    const free = normals.filter((s) => s.r.kind === 'normal');
     if (free.length) pick(free).r.kind = 'slot';
   }
 
@@ -172,6 +206,13 @@ function generateFloor(floorIdx) {
       const nx = bossCell.gx + DIRS[d][0], ny = bossCell.gy + DIRS[d][1];
       if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
       if (rooms.has(key(nx, ny))) continue;
+      // дьявол должен прилегать ТОЛЬКО к боссовой комнате,
+      // иначе появится вторая запертая дверь (сокровищница↔дьявол)
+      let n = 0;
+      for (const dd of DIR_ORDER) {
+        if (rooms.has(key(nx + DIRS[dd][0], ny + DIRS[dd][1]))) n++;
+      }
+      if (n !== 1) continue;
       const dr = makeRoom(nx, ny, 'devil');
       rooms.set(key(nx, ny), dr);
       bossCell.doors[d] = { to: { gx: nx, gy: ny }, type: 'devil', locked: false, secret: false };
@@ -190,7 +231,7 @@ function generateFloor(floorIdx) {
       if (room.kind === 'secret' || other.kind === 'secret') continue; // секретки без обычных дверей
       if (room.doors[d]) continue;
       const type = doorTypeBetween(room, other);
-      const locked = (type === 'treasure');
+      const locked = (type === 'treasure') && lockedTreasure;
       room.doors[d] = { to: { gx: nx, gy: ny }, type, locked, secret: false };
       other.doors[OPPOSITE[d]] = { to: { gx: room.gx, gy: room.gy }, type, locked, secret: false };
     }
@@ -326,10 +367,15 @@ function populateShop(room, floorIdx) {
     { kind: 'heart', price: 3 },
     { kind: 'bomb', price: 5 },
     { kind: 'key', price: 5 },
+    { kind: 'key', price: 5 },
     { kind: 'pill', price: 7 },
     { kind: 'item', itemKind: pick(['tomato', 'boot', 'coffee', 'glasses', 'onion']), price: 15 },
     { kind: 'item', itemKind: pick(['broccoli', 'meat', 'nail', 'halo']), price: 20 },
   ]).slice(0, 3);
+  // на первом этаже магазин всегда продаёт ключ — чтобы замок не был тупиковым упрёком
+  if (floorIdx === 0 && !wares.some((w) => w.kind === 'key')) {
+    wares[0] = { kind: 'key', price: 5 };
+  }
   room.shopWares = wares;
   if (chance(0.35)) room.slotMachine = { x: 0, y: 0, cd: 0 };
 }

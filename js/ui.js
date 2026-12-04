@@ -413,10 +413,12 @@ const UI = {
       else if (room.visited) x.fillStyle = '#6e665c';
       else x.fillStyle = '#3a332c';
       x.fillRect(rx, ry, cw, chh);
-      // иконка типа
+      // иконка типа: босс всегда, спец-комнаты — когда открыты
       const icons = { boss: '☠', shop: '$', treasure: '◆', secret: '?', devil: '†', slot: '7' };
       const ic = icons[room.kind];
-      if (ic && (room.visited || room.kind === 'boss')) {
+      const showIcon = room.visited || room.kind === 'boss' ||
+        (room.discovered && room.kind !== 'normal' && room.kind !== 'secret');
+      if (ic && showIcon) {
         x.fillStyle = isCur ? '#1a0c0c' : '#cfc4b4';
         x.font = '8px monospace';
         x.textAlign = 'center';

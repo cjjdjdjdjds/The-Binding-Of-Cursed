@@ -144,6 +144,35 @@ check('хп Cursed = 3 сердца (6 единиц)', GAME.player.hp === 6 && G
 check('урон Cursed = 2', GAME.player.dmg === 2);
 await sleep(400);
 
+console.log('— ЗАМКИ И ПУТЬ К БОССУ —');
+check('сокровищница — тупик с одной дверью', (() => {
+  const t = [...GAME.level.rooms.values()].find((r) => r.kind === 'treasure');
+  return !!t && Object.keys(t.doors).length === 1;
+})());
+const lockedCount = [...GAME.level.rooms.values()].reduce(
+  (n, r) => n + Object.values(r.doors).filter((d) => d.locked).length, 0);
+check('заперта ровно одна пара дверей (сокровищница)', lockedCount === 2);
+{
+  // BFS с игнорированием запертых и секретных дверей: босс обязан быть достижим
+  const seen = new Set([GAME.level.start.gx + ',' + GAME.level.start.gy]);
+  const q = [GAME.level.start];
+  let bossReachable = false;
+  while (q.length) {
+    const cur = q.shift();
+    const room = GAME.level.rooms.get(cur.gx + ',' + cur.gy);
+    for (const d of ['N', 'E', 'S', 'W']) {
+      const door = room.doors[d];
+      if (!door || door.locked || door.secret) continue;
+      const nk = door.to.gx + ',' + door.to.gy;
+      if (seen.has(nk)) continue;
+      seen.add(nk);
+      if (GAME.level.rooms.get(nk).kind === 'boss') bossReachable = true;
+      q.push(door.to);
+    }
+  }
+  check('босс достижим БЕЗ ключей и бомб', bossReachable);
+}
+
 console.log('— УПРАВЛЕНИЕ —');
 const x0 = GAME.player.x;
 key('KeyD');

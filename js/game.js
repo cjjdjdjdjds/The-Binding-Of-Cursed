@@ -479,7 +479,7 @@ class Game {
             dead = true; this.spawnParticles(pcx, pcy - 6, 4, PAL.poop);
             if (poop.hp <= 0) {
               this.spawnParticles(pcx, pcy, 10, PAL.poop);
-              if (chance(0.25)) this.dropPickup(pcx, pcy, chance(0.5) ? 'coin' : 'heart');
+              if (chance(0.3)) this.dropPickup(pcx, pcy, this.randomDropKind());
             }
             break;
           }
@@ -677,7 +677,16 @@ class Game {
     if (this.runStats.kills >= 20) Achv.unlock('kills20');
     // фистула-обломки делятся дальше
     if (e.kind === 'fistula_m') this.splitFistula(e, 3, 12, 9, 'fistula_s');
-    if (chance(0.08)) this.dropPickup(e.x, e.y, chance(0.6) ? 'coin' : 'heart');
+    if (chance(0.1)) this.dropPickup(e.x, e.y, this.randomDropKind());
+  }
+
+  /* случайный дроп: монеты чаще, ключи и бомбы — вполне реально */
+  randomDropKind() {
+    const r = Math.random();
+    if (r < 0.5) return 'coin';
+    if (r < 0.72) return 'heart';
+    if (r < 0.86) return 'key';
+    return 'bomb';
   }
 
   hurtBoss(b, dmg, source) {
@@ -1197,7 +1206,7 @@ class Game {
     }
     // награда
     if (room.kind !== 'boss' && chance(0.35)) {
-      const kind = chance(0.6) ? 'coin' : (chance(0.5) ? 'heart' : (chance(0.5) ? 'key' : 'bomb'));
+      const kind = this.randomDropKind();
       this.dropPickup(rnd(VIEW_W * 0.35, VIEW_W * 0.65), rnd(VIEW_H * 0.35, VIEW_H * 0.65), kind);
     }
     this.ui.drawMinimap(this.level, room);
@@ -1241,8 +1250,12 @@ class Game {
             this.ui.syncHUD(this.runStats, p);
             this.addFloater(p.x, p.y - 24, '-1 🔑', '#d8c86e');
           } else {
-            this.addFloater(dp.x + (d === 'W' ? 26 : d === 'E' ? -26 : 0), dp.y + (d === 'N' ? 26 : d === 'S' ? -26 : 0), 'Нужен ключ!', '#ffb0b0');
-            SFX.denied();
+            // кулдаун, чтобы не спамить звуком и надписью каждый кадр
+            if (!this._lockMsgT || this.time - this._lockMsgT > 1.2) {
+              this._lockMsgT = this.time;
+              this.addFloater(dp.x + (d === 'W' ? 26 : d === 'E' ? -26 : 0), dp.y + (d === 'N' ? 26 : d === 'S' ? -26 : 0), 'Нужен ключ!', '#ffb0b0');
+              SFX.denied();
+            }
             return;
           }
         }
@@ -1307,7 +1320,8 @@ class Game {
       SFX.paper();
       const n = rndi(1, 3);
       for (let i = 0; i < n; i++) {
-        this.dropPickup(room.chest.x + rnd(-20, 20), room.chest.y + rnd(4, 18), chance(0.7) ? 'coin' : 'heart');
+        const ck = chance(0.55) ? 'coin' : (chance(0.5) ? 'heart' : 'key');
+        this.dropPickup(room.chest.x + rnd(-20, 20), room.chest.y + rnd(4, 18), ck);
       }
     }
 
