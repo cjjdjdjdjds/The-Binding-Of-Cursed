@@ -302,6 +302,10 @@ function doorTypeBetween(a, b) {
 }
 
 /* ---------- наполнение ---------- */
+// клетки прямо напротив дверей (вглубь на 2): всегда свободны,
+// чтобы вход в комнату никогда не был перекрыт
+const DOOR_FRONT = new Set(['6,0', '6,1', '6,5', '6,6', '0,3', '1,3', '11,3', '12,3']);
+
 function populateNormalRoom(room, floorIdx) {
   const cx = ROOM_W >> 1, cy = ROOM_H >> 1;
 
@@ -309,7 +313,8 @@ function populateNormalRoom(room, floorIdx) {
   const rockCount = rndi(3, 6);
   for (let i = 0; i < rockCount; i++) {
     const rx = rndi(1, ROOM_W - 2), ry = rndi(1, ROOM_H - 2);
-    if (Math.abs(rx - cx) <= 1 && Math.abs(ry - cy) <= 1) continue; // не у входа
+    if (Math.abs(rx - cx) <= 1 && Math.abs(ry - cy) <= 1) continue; // не в центре
+    if (DOOR_FRONT.has(rx + ',' + ry)) continue;                    // не напротив дверей
     room.rocks.add(rx + ',' + ry);
   }
   // какашки: 0-2
@@ -318,6 +323,7 @@ function populateNormalRoom(room, floorIdx) {
     const rx = rndi(1, ROOM_W - 2), ry = rndi(1, ROOM_H - 2);
     if (room.rocks.has(rx + ',' + ry)) continue;
     if (Math.abs(rx - cx) <= 1 && Math.abs(ry - cy) <= 1) continue;
+    if (DOOR_FRONT.has(rx + ',' + ry)) continue;
     room.poops.push({ cx: rx, cy: ry, hp: 12 });
   }
   // шипы: 15%
@@ -325,21 +331,22 @@ function populateNormalRoom(room, floorIdx) {
     for (let i = 0; i < rndi(1, 2); i++) {
       const rx = rndi(2, ROOM_W - 3), ry = rndi(1, ROOM_H - 2);
       if (room.rocks.has(rx + ',' + ry)) continue;
+      if (DOOR_FRONT.has(rx + ',' + ry)) continue;
       room.spikes.add(rx + ',' + ry);
     }
   }
   // костёр: 20%
   if (chance(0.2)) {
     const rx = rndi(2, ROOM_W - 3), ry = rndi(1, ROOM_H - 2);
-    if (!room.rocks.has(rx + ',' + ry)) {
+    if (!room.rocks.has(rx + ',' + ry) && !DOOR_FRONT.has(rx + ',' + ry)) {
       room.fires.push({ x: 0, y: 0, cx: rx, cy: ry, hp: 8, cd: rnd(1, 3) });
     }
   }
 
   // враги (стартовая комната всегда пустая — она start)
-  // ПРАВИЛО СПАВНА: клетка врага — не камень/какашка/костёр И имеет
-  // хотя бы одного свободного ортогонального соседа (иначе враг может
-  // оказаться навсегда заперт -> комнаты не очистить -> софтлок).
+  // ПРАВИЛО СПАВНА: клетка врага — не камень/какашка/костёр, не напротив
+  // дверей (чтоб не спавнились в лицо) И имеет хотя бы одного свободного
+  // ортогонального соседа (иначе враг может оказаться навсегда заперт).
   const solidAt = (cx, cy) =>
     room.rocks.has(cx + ',' + cy) ||
     room.poops.some((pp) => pp.cx === cx && pp.cy === cy) ||
@@ -349,6 +356,7 @@ function populateNormalRoom(room, floorIdx) {
   for (let i = 0; i < count; i++) {
     const kind = pick(pool);
     const ex = rndi(1, ROOM_W - 2), ey = rndi(1, ROOM_H - 2);
+    if (DOOR_FRONT.has(ex + ',' + ey)) continue;
     if (solidAt(ex, ey)) continue;
     const freeN = DIR_ORDER.filter((d) => !solidAt(ex + DIRS[d][0], ey + DIRS[d][1]));
     if (freeN.length < 1) continue;
@@ -371,7 +379,8 @@ const ENEMY_POOL = [
 ];
 
 function populateShop(room, floorIdx) {
-  // 3 слота товаров
+  // 3 слота товаров; слоты 3/5/7 — чтобы средний товар НЕ стоял ровно
+  // напротив северной/южной двери (центр комнаты всегда свободен)
   const wares = shuffle([
     { kind: 'heart', price: 3 },
     { kind: 'bomb', price: 5 },

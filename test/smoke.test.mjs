@@ -173,6 +173,30 @@ check('заперта ровно одна пара дверей (сокрови�
   check('босс достижим БЕЗ ключей и бомб', bossReachable);
 }
 
+console.log('— КД ДВЕРЕЙ И СВОБОДНЫЕ ВХОДЫ —');
+{
+  const d0 = Object.keys(GAME.room.doors)[0];
+  const dp = GAME.doorPos(d0);
+  GAME.activateRoom(GAME.room, null); // вход в комнату включает кд
+  GAME.player.x = dp.x; GAME.player.y = dp.y;
+  GAME.updateDoors();
+  check('кд: сразу после входа дверь не телепортирует', GAME.transition === null);
+  GAME.doorCd = 0;
+  GAME.updateDoors();
+  check('после кд (2с) дверь работает', GAME.transition !== null);
+  GAME.transition = null;
+  GAME.doorCd = 0;
+  GAME.player.x = 320; GAME.player.y = 200;
+  const df = ['6,0', '6,1', '6,5', '6,6', '0,3', '1,3', '11,3', '12,3'];
+  const bad = [...GAME.level.rooms.values()].filter((r) => r.kind === 'normal').some((r) =>
+    df.some((c) => r.rocks.has(c)) ||
+    r.poops.some((pp) => df.includes(pp.cx + ',' + pp.cy)) ||
+    df.some((c) => r.spikes.has(c)) ||
+    r.fires.some((f) => df.includes(f.cx + ',' + f.cy)) ||
+    (r.enemySpecs || []).some((s) => df.includes(s.gx + ',' + s.gy)));
+  check('напротив дверей нет препятствий и врагов', !bad);
+}
+
 console.log('— УПРАВЛЕНИЕ —');
 const x0 = GAME.player.x;
 key('KeyD');
@@ -291,6 +315,7 @@ const shop = [...GAME.level.rooms.values()].find((r) => r.kind === 'shop');
 check('магазин существует', !!shop);
 if (shop) {
   GAME.activateRoom(shop, null);
+  check('товары магазина не стоят напротив входа', GAME.room.wareEnts.every((w) => w.x !== 320));
   GAME.runStats.coins = 50;
   const ware = GAME.room.wareEnts[0];
   GAME.player.x = ware.x; GAME.player.y = ware.y;

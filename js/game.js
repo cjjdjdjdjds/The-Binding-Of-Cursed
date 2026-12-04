@@ -72,6 +72,7 @@ class Game {
 
     // ввод
     this.keys = {};
+    this.doorCd = 0;                  // кд на срабатывание дверей после входа в комнату
     this.touchDir = { x: 0, y: 0 };   // левый стик: движение (аналоговый 0..1)
     this.touchAim = { x: 0, y: 0 };   // правый стик: направление стрельбы
     this.touchShoot = false;          // правый стик удерживается = стреляем
@@ -384,6 +385,8 @@ class Game {
     this.updateHazards(dt);
     this.updateFloaters(dt);
     this.updateParticles(dt);
+
+    this.doorCd = Math.max(0, (this.doorCd || 0) - dt);
     this.updateDoors();
 
     this.shake = Math.max(0, this.shake - dt * 26);
@@ -1150,6 +1153,9 @@ class Game {
 
   activateRoom(room, fromDir) {
     this.room = room;
+    // кд: 2 секунды двери не срабатывают — чтобы вход не «откатывал» назад
+    // и у выхода всегда было время развернуться
+    this.doorCd = 2;
     this.tears = []; this.etears = []; this.bombs = []; this.explosions = []; this.stomps = [];
     room.visited = true;
     room.discovered = true;
@@ -1186,20 +1192,20 @@ class Game {
       if (!room.pedestal.x) { room.pedestal.x = ccx; room.pedestal.y = ccy - 20; }
     }
 
-    // магазин: расставить товары
+    // магазин: расставить товары (слоты 3/5/7 — центр свободен для прохода)
     if (room.kind === 'shop' && room.shopWares) {
-      const slots = [3, 6, 9];
+      const slots = [3, 5, 7];
       room.wareEnts = room.wareEnts || room.shopWares.map((w, i) => ({
         x: OX + slots[i] * CELL + CELL / 2, y: OY + CELL * 1.8,
         ...w,
       }));
       if (room.slotMachine && !room.slotMachine.x) {
         room.slotMachine.x = OX + 11 * CELL + CELL / 2;
-        room.slotMachine.y = OY + CELL * 1.8;
+        room.slotMachine.y = OY + CELL * 2.6;
       }
     }
     if (room.kind === 'slot' && room.slotMachine && !room.slotMachine.x) {
-      room.slotMachine.x = ccx; room.slotMachine.y = OY + CELL * 1.8;
+      room.slotMachine.x = ccx; room.slotMachine.y = ccy;
     }
     if (room.kind === 'devil' && room.devilWares) {
       room.wareEnts = room.wareEnts || room.devilWares.map((w, i) => ({
@@ -1283,11 +1289,10 @@ class Game {
         this._doorMsgT = this.time;
         this.addFloater(p.x, p.y - 26, 'Убей всех!', '#ffb0b0');
       }
-      if (room.trapdoor && dist2(p.x, p.y, room.trapdoor.x, room.trapdoor.y) < 20 * 20) {
-        // люк всё равно не сработает в бою
-      }
       return;
     }
+    // кд после входа: 2 секунды двери не телепортируют
+    if ((this.doorCd || 0) > 0) return;
     for (const d of DIR_ORDER) {
       const door = room.doors[d];
       if (!door) continue;
@@ -1391,6 +1396,8 @@ class Game {
     if (room.wareEnts) {
       for (const w of room.wareEnts) {
         if (w.sold) continue;
+        w.denyCd = Math.max(0, (w.denyCd || 0) - dt);
+        if (w.denyCd > 0) continue;
         if (dist2(p.x, p.y, w.x, w.y) < 20 * 20) {
           if (w.devil) {
             if (p.hp > w.heartsCost * 2) {
@@ -1402,6 +1409,7 @@ class Game {
               this.grantItem(w.itemKind);
               SFX.devil();
             } else {
+              w.denyCd = 0.8;
               this.addFloater(p.x, p.y - 26, 'Мало здоровья!', '#ff6a6a');
               SFX.denied();
             }
@@ -1416,6 +1424,7 @@ class Game {
             else this.collectPickup(w.kind, w.x, w.y);
             this.ui.syncHUD(rs, p);
           } else {
+            w.denyCd = 0.8;
             this.addFloater(p.x, p.y - 26, 'Не хватает монет!', '#ffb0b0');
             SFX.denied();
           }
