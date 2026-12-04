@@ -300,6 +300,36 @@ await sleep(300);
 check('retry начал новый ран', GAME.state === 'playing' && GAME.floorIdx === 0);
 check('новый ран: снова 0/1/0', GAME.runStats.coins === 0 && GAME.runStats.bombs === 1 && GAME.runStats.keys === 0);
 
+console.log('— ТАЧ-ДЖОЙСТИКИ —');
+window.matchMedia = (q) => ({ matches: /pointer:\s*coarse/.test(q), media: q });
+window.UI.updateTouchVisibility();
+check('тач-контролы видны на coarse-устройстве', !document.getElementById('touch-controls').classList.contains('hidden'));
+const firePtr = (el, type, x, y, id) => {
+  const ev = new window.Event(type, { bubbles: true });
+  ev.pointerId = id; ev.clientX = x; ev.clientY = y;
+  el.dispatchEvent(ev);
+};
+const zl = document.getElementById('zone-left');
+const zr = document.getElementById('zone-right');
+check('зоны джойстиков существуют', !!zl && !!zr);
+firePtr(zl, 'pointerdown', 120, 320, 1);
+firePtr(zl, 'pointermove', 190, 320, 1);
+check('левый стик даёт вектор движения (аналоговый)', GAME.touchDir.x > 0.9 && GAME.touchDir.y === 0);
+firePtr(zr, 'pointerdown', 520, 320, 2);
+firePtr(zr, 'pointermove', 450, 320, 2);
+check('правый стик включает стрельбу с прицелом', GAME.touchShoot === true && GAME.touchAim.x < -0.9);
+{
+  const tearsBefore = GAME.tears.length;
+  await sleep(260);
+  check('слёзы летят от правого стика', GAME.tears.length > tearsBefore || GAME.player.fireCd < GAME.player.fireDelay);
+}
+// одновременная работа двух стиков: движение сохраняется, пока держим прицел
+check('два стика работают одновременно', GAME.touchDir.x > 0.9 && GAME.touchShoot === true);
+firePtr(zl, 'pointerup', 190, 320, 1);
+firePtr(zr, 'pointerup', 450, 320, 2);
+check('отпускание стиков всё останавливает',
+  GAME.touchDir.x === 0 && GAME.touchDir.y === 0 && GAME.touchShoot === false && GAME.touchAim.x === 0);
+
 console.log('— ПАУЗА И ВЫХОД —');
 key('Escape');
 await sleep(50);

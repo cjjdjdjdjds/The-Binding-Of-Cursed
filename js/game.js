@@ -72,8 +72,9 @@ class Game {
 
     // ввод
     this.keys = {};
-    this.touchDir = { x: 0, y: 0 };
-    this.touchShoot = false;
+    this.touchDir = { x: 0, y: 0 };   // левый стик: движение (аналоговый 0..1)
+    this.touchAim = { x: 0, y: 0 };   // правый стик: направление стрельбы
+    this.touchShoot = false;          // правый стик удерживается = стреляем
     this.padPrev = {};
     this.lastInput = { kb: 0, touch: 0, pad: 0 };
     this.inputMode = 'kb';
@@ -251,7 +252,12 @@ class Game {
     if (this.keys['KeyJ'] || this.keys['ArrowLeft']) { vx = -1; }
     if (this.keys['KeyL'] || this.keys['ArrowRight']) { vx = 1; }
     let held = !!(vx || vy);
-    if (this.touchShoot) { vx = this.touchDir.x; vy = this.touchDir.y; held = !!(vx || vy); if (!held) { vx = this.player.facing.x; vy = this.player.facing.y; } }
+    // правый стик: стреляем в наклоне; если стик в центре — в сторону взгляда
+    if (this.touchShoot) {
+      vx = this.touchAim.x; vy = this.touchAim.y;
+      held = true;
+      if (!(vx || vy)) { vx = this.player.facing.x; vy = this.player.facing.y; }
+    }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = pads && pads[0];
     if (gp) {

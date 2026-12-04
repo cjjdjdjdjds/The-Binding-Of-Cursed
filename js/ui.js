@@ -427,62 +427,101 @@ const UI = {
     });
   },
 
-  /* ---------- touch controls ---------- */
+  /* ---------- touch controls: два джойстика ---------- */
   bindTouchControls() {
     const game = () => this.game;
-    const setDir = (x, y) => {
-      const g = game();
-      if (!g) return;
-      g.touchDir = { x, y };
-      g.noteInput('touch');
-    };
-    document.querySelectorAll('#dpad button').forEach((btn) => {
-      const dir = btn.dataset.dir;
-      const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
-      const press = (e) => {
-        e.preventDefault();
-        btn.classList.add('pressed');
-        setDir(vec[0], vec[1]);
-      };
-      const release = (e) => {
-        e.preventDefault();
-        btn.classList.remove('pressed');
-        setDir(0, 0);
-      };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('pointerleave', release);
-    });
 
-    const shootBtn = this.$('btn-shoot');
-    shootBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      shootBtn.classList.add('pressed');
-      const g = game();
-      if (!g) return;
-      g.touchShoot = true;
-      g.noteInput('touch');
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
-      shootBtn.addEventListener(ev, (e) => {
+    /* Универсальный виртуальный стик:
+       — касание в своей половине экрана переносит базу к пальцу;
+       — вектор = (палец − центр базы) / радиус, ограничен 1 (аналоговый);
+       — поддерживаются одновременные стики (разные pointerId). */
+    const makeStick = (zoneEl, baseEl, onVec, onEnd) => {
+      const knob = baseEl.querySelector('.stick-knob');
+      const R = 36;           // рабочий радиус наклона
+      const HALF = 58;        // половина размера базы
+      let pid = null;
+      let ox = 0, oy = 0;
+
+      const setKnob = (dx, dy) => {
+        knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      };
+
+      const apply = (e) => {
+        let vx = (e.clientX - ox) / R;
+        let vy = (e.clientY - oy) / R;
+        const m = Math.hypot(vx, vy);
+        if (m > 1) { vx /= m; vy /= m; }
+        setKnob(vx * R, vy * R);
+        onVec(vx, vy);
+      };
+
+      const down = (e) => {
+        if (pid !== null) return;
+        pid = e.pointerId;
         e.preventDefault();
-        shootBtn.classList.remove('pressed');
-        const g = game();
-        if (g) g.touchShoot = false;
-      })
+        const area = baseEl.parentElement.getBoundingClientRect();
+        // база следует за пальцем, но не вылезает за пределы зоны
+        const px = clamp(e.clientX - area.left, HALF + 6, area.width - HALF - 6);
+        const py = clamp(e.clientY - area.top, HALF + 6, area.height - HALF - 6);
+        baseEl.style.left = (px - HALF) + 'px';
+        baseEl.style.top = (py - HALF) + 'px';
+        baseEl.style.right = 'auto';
+        baseEl.style.bottom = 'auto';
+        baseEl.classList.add('active');
+        ox = e.clientX; oy = e.clientY;
+        apply(e);
+        if (zoneEl.setPointerCapture) { try { zoneEl.setPointerCapture(e.pointerId); } catch (err) {} }
+      };
+      const move = (e) => { if (e.pointerId === pid) { e.preventDefault(); apply(e); } };
+      const up = (e) => {
+        if (e.pointerId !== pid) return;
+        pid = null;
+        setKnob(0, 0);
+        baseEl.classList.remove('active');
+        baseEl.style.left = ''; baseEl.style.top = '';
+        baseEl.style.right = ''; baseEl.style.bottom = '';
+        onEnd();
+      };
+
+      zoneEl.addEventListener('pointerdown', down);
+      zoneEl.addEventListener('pointermove', move);
+      zoneEl.addEventListener('pointerup', up);
+      zoneEl.addEventListener('pointercancel', up);
+    };
+
+    const g0 = () => game();
+    makeStick(
+      this.$('zone-left'),
+      this.$('stick-move'),
+      (x, y) => { const g = g0(); if (g) { g.touchDir = { x, y }; g.noteInput('touch'); } },
+      () => { const g = g0(); if (g) { g.touchDir = { x: 0, y: 0 }; } }
+    );
+    makeStick(
+      this.$('zone-right'),
+      this.$('stick-aim'),
+      (x, y) => { const g = g0(); if (g) { g.touchAim = { x, y }; g.touchShoot = true; g.noteInput('touch'); } },
+      () => { const g = g0(); if (g) { g.touchShoot = false; g.touchAim = { x: 0, y: 0 }; } }
     );
 
+    // кнопки действий (без удержания — одиночные нажатия)
     this.$('btn-bomb').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      const g = game();
+      this.$('btn-bomb').classList.add('pressed');
+      const g = g0();
       if (g && g.state === 'playing') { g.keys['KeyE'] = true; g.noteInput('touch'); }
     });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
+      this.$('btn-bomb').addEventListener(ev, () => this.$('btn-bomb').classList.remove('pressed'))
+    );
     this.$('btn-item').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      const g = game();
+      this.$('btn-item').classList.add('pressed');
+      const g = g0();
       if (g && g.state === 'playing') { g.keys['KeyQ'] = true; g.noteInput('touch'); }
     });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
+      this.$('btn-item').addEventListener(ev, () => this.$('btn-item').classList.remove('pressed'))
+    );
   },
 };
 
@@ -491,3 +530,5 @@ function fmtTime(t) {
   const s = Math.floor(t % 60);
   return m + ':' + (s < 10 ? '0' : '') + s;
 }
+
+window.UI = UI;

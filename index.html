@@ -46,19 +46,14 @@
 
       <button id="btn-pause" class="pixel-btn tiny hidden" aria-label="Пауза">II</button>
 
-      <!-- ======== тач-управление ======== -->
+      <!-- ======== тач-управление: два джойстика ======== -->
       <div id="touch-controls" class="hidden">
-        <div id="dpad">
-          <button data-dir="up"    class="dp up"    aria-label="Вверх">▲</button>
-          <button data-dir="left"  class="dp left"  aria-label="Влево">◀</button>
-          <button data-dir="right" class="dp right" aria-label="Вправо">▶</button>
-          <button data-dir="down"  class="dp down"  aria-label="Вниз">▼</button>
-        </div>
-        <div id="action-cluster">
-          <button id="btn-shoot"  aria-label="Стрелять">💧</button>
-          <button id="btn-bomb"   aria-label="Бомба">💣</button>
-          <button id="btn-item"   aria-label="Активка">✨</button>
-        </div>
+        <div id="zone-left" class="touch-zone" aria-label="Джойстик движения"></div>
+        <div id="zone-right" class="touch-zone" aria-label="Джойстик стрельбы"></div>
+        <div id="stick-move" class="stick-base move"><div class="stick-knob"></div></div>
+        <div id="stick-aim" class="stick-base aim"><div class="stick-knob"></div></div>
+        <button id="btn-bomb" aria-label="Бомба">💣</button>
+        <button id="btn-item" aria-label="Активка">✨</button>
       </div>
 
       <!-- ======== экраны ======== -->
