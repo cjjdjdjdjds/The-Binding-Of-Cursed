@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0506">
+  <title>The Binding of Cursed</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preload" href="assets/fonts/press-start-2p-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/press-start-2p-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+  <div id="app">
+    <div id="game-wrap">
+      <canvas id="game-canvas" width="640" height="360"></canvas>
+
+      <!-- ======== HUD ======== -->
+      <div id="hud" class="hidden">
+        <div class="hud-left">
+          <div id="hud-hearts" class="hud-hearts"></div>
+          <div id="hud-stats" class="hud-stats">
+            <span id="hud-dmg" title="Урон">🗡 2.0</span>
+            <span id="hud-speed" title="Скорость">👟 1.0</span>
+            <span id="hud-range" title="Дальность">🎯 4.5</span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div id="hud-pickups" class="hud-pickups">
+            <span id="hud-coins" class="pick-chip">🪙 0</span>
+            <span id="hud-bombs" class="pick-chip">💣 1</span>
+            <span id="hud-keys" class="pick-chip">🔑 0</span>
+          </div>
+          <div id="hud-floor">ЭТАЖ 1</div>
+          <canvas id="minimap" width="176" height="112"></canvas>
+        </div>
+        <div id="hud-bossbar" class="hidden">
+          <div class="bossbar-track"><div id="bossbar-fill"></div></div>
+          <div id="bossbar-name"></div>
+        </div>
+        <div class="hud-bottom">
+          <div id="hud-items" class="hud-items"></div>
+          <div id="hud-actives" class="hud-actives"></div>
+        </div>
+      </div>
+
+      <button id="btn-pause" class="pixel-btn tiny hidden" aria-label="Пауза">II</button>
+
+      <!-- ======== тач-управление ======== -->
+      <div id="touch-controls" class="hidden">
+        <div id="dpad">
+          <button data-dir="up"    class="dp up"    aria-label="Вверх">▲</button>
+          <button data-dir="left"  class="dp left"  aria-label="Влево">◀</button>
+          <button data-dir="right" class="dp right" aria-label="Вправо">▶</button>
+          <button data-dir="down"  class="dp down"  aria-label="Вниз">▼</button>
+        </div>
+        <div id="action-cluster">
+          <button id="btn-shoot"  aria-label="Стрелять">💧</button>
+          <button id="btn-bomb"   aria-label="Бомба">💣</button>
+          <button id="btn-item"   aria-label="Активка">✨</button>
+        </div>
+      </div>
+
+      <!-- ======== экраны ======== -->
+      <section id="screen-title" class="screen">
+        <div class="title-bg"></div>
+        <div class="title-inner">
+          <img class="title-logo" src="assets/logo.png" alt="The Binding of Cursed">
+          <h1 class="title-name">
+            <span class="t1">The Binding</span>
+            <span class="t2">of</span>
+            <span class="t3">CURSED</span>
+          </h1>
+          <nav class="menu-main">
+            <button class="menu-btn" data-action="play">Play</button>
+            <button class="menu-btn" data-action="options">Options</button>
+            <button class="menu-btn" data-action="achievements">Achievements</button>
+            <button class="menu-btn" data-action="exit">Exit</button>
+          </nav>
+          <div class="title-footer">
+            <span id="input-badge"></span>
+            <span id="save-indicator"></span>
+            <span class="muted">v1.0 · слёзы, камни и бомбы</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-select" class="screen hidden">
+        <h2 class="screen-title">— выбери героя —</h2>
+        <div class="select-stage">
+          <button id="sel-left" class="sel-arrow" aria-label="Предыдущий">◀</button>
+          <div id="sel-view" class="sel-view"></div>
+          <button id="sel-right" class="sel-arrow" aria-label="Следующий">▶</button>
+        </div>
+        <div id="sel-dots" class="sel-dots"></div>
+        <div class="sel-info">
+          <div id="sel-name"></div>
+          <div id="sel-desc"></div>
+          <div class="sel-stats">
+            <span id="sel-stat-hp"></span>
+            <span id="sel-stat-dmg"></span>
+            <span id="sel-stat-spd"></span>
+          </div>
+        </div>
+        <button id="sel-play" class="menu-btn big">Play</button>
+        <button id="sel-back" class="menu-btn small back" data-back="title">Назад</button>
+      </section>
+
+      <section id="screen-levelcard" class="screen hidden">
+        <div class="levelcard">
+          <div id="levelcard-num">I</div>
+          <div id="levelcard-name">Подвал</div>
+          <div id="levelcard-sub"></div>
+        </div>
+      </section>
+
+      <section id="screen-opts" class="screen hidden">
+        <h2 class="screen-title">Options</h2>
+        <div class="opts-list">
+          <label class="opt-row">
+            <span>Громкость</span>
+            <input id="opt-volume" type="range" min="0" max="100" value="80">
+          </label>
+          <label class="opt-row">
+            <span>Тряска экрана</span>
+            <input id="opt-shake" type="checkbox" checked>
+          </label>
+          <label class="opt-row">
+            <span>Цифры урона</span>
+            <input id="opt-dmg" type="checkbox" checked>
+          </label>
+          <div class="opt-row">
+            <span id="opt-reset-result" class="muted"></span>
+            <button id="btn-reset" class="menu-btn small danger">Сбросить прогресс</button>
+          </div>
+        </div>
+        <button id="opts-back" class="menu-btn small back">Назад</button>
+      </section>
+
+      <section id="screen-achv" class="screen hidden">
+        <h2 class="screen-title">Achievements</h2>
+        <div id="achv-progress" class="achv-progress"></div>
+        <div id="achv-grid" class="achv-grid"></div>
+        <button class="menu-btn small back" data-back="title">Назад</button>
+      </section>
+
+      <section id="screen-exit" class="screen hidden">
+        <div class="exit-card">
+          <h2>Спасибо, что играл!</h2>
+          <p class="muted">Можешь закрыть вкладку… но подвал будет ждать.</p>
+          <button class="menu-btn small back" data-back="title">Вернуться</button>
+        </div>
+      </section>
+
+      <section id="screen-pause" class="screen hidden">
+        <h2 class="screen-title">— пауза —</h2>
+        <div id="pause-stats" class="pause-stats"></div>
+        <div id="pause-items" class="pause-items"></div>
+        <div class="pause-btns">
+          <button id="btn-resume" class="menu-btn">Продолжить</button>
+          <button id="btn-popts" class="menu-btn small">Options</button>
+          <button id="btn-pquit" class="menu-btn small back">Выйти в меню</button>
+        </div>
+      </section>
+
+      <section id="screen-gameover" class="screen hidden">
+        <div class="over-card">
+          <h2 id="over-title">ТЫ ПОГИБ</h2>
+          <p id="over-quote" class="over-quote"></p>
+          <div id="over-stats" class="over-stats"></div>
+          <div id="over-unlock" class="over-unlock hidden"></div>
+          <div class="pause-btns">
+            <button id="btn-retry" class="menu-btn">Заново</button>
+            <button id="btn-tomenu" class="menu-btn small back">В меню</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-win" class="screen hidden">
+        <div class="win-card">
+          <h2>ПОБЕДА!</h2>
+          <p class="muted">Все 6 подземелий пройдены. Проклятие снято… на время.</p>
+          <div id="win-stats" class="over-stats"></div>
+          <div class="pause-btns">
+            <button id="btn-newplus" class="menu-btn">Ещё забег</button>
+            <button id="btn-winmenu" class="menu-btn small back">В меню</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast hidden"></div>
+    </div>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/sfx.js"></script>
+  <script src="js/achievements.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/dungeon.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "the-binding-of-cursed",
+  "version": "1.0.0",
+  "description": "Веб-рогалик в духе The Binding of Isaac: 6 подземелий, 3 персонажа, секретные комнаты, боссы, ачивки.",
+  "scripts": {
+    "test": "node test/smoke.test.mjs",
+    "start": "node server.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cjjdjdjdjds/The-Binding-Of-Cursed.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/cjjdjdjdjds/The-Binding-Of-Cursed/issues"
+  },
+  "homepage": "https://github.com/cjjdjdjdjds/The-Binding-Of-Cursed#readme",
+  "type": "module",
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
