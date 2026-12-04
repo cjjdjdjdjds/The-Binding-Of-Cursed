@@ -355,6 +355,8 @@ class Game {
     p.moving = !!(iv.x || iv.y);
     const spd = 118 + (p.speed - 1) * 46;
     this.moveEntity(p, iv.x * spd * dt, iv.y * spd * dt);
+    // страховка от застревания (никогда не должно срабатывать)
+    this.unstickEntity(p);
     if (iv.x || iv.y) p.facing = { x: Math.sign(iv.x), y: Math.sign(iv.y) };
 
     /* --- стрельба --- */
@@ -392,17 +394,21 @@ class Game {
     }
   }
 
-  /* ---------- движение с коллизиями ---------- */
-  blockedAt(x, y, r) {
+  /* ---------- движение с коллизиями ----------
+     opts.fly — летающие враги игнорируют камни/какашки (как в Isaac);
+     opts.ignoreRocks — слёзы летят НАД камнями (но бьют какашки). */
+  blockedAt(x, y, r, opts) {
+    opts = opts || {};
     // стены
     if (x - r < OX + 4 || x + r > OX + ROOM_W * CELL - 4) return true;
     if (y - r < OY + 4 || y + r > OY + ROOM_H * CELL - 4) return true;
+    if (opts.fly) return false;
     // камни/какашки
     const c0 = Math.floor((x - r - OX) / CELL), c1 = Math.floor((x + r - OX) / CELL);
     const r0 = Math.floor((y - r - OY) / CELL), r1 = Math.floor((y + r - OY) / CELL);
     for (let cx = c0; cx <= c1; cx++) {
       for (let cy = r0; cy <= r1; cy++) {
-        if (this.cellBlocked(cx, cy)) {
+        if (this.cellBlocked(cx, cy, opts.ignoreRocks)) {
           // точная проверка пересечения круга с клеткой
           const rx = OX + cx * CELL, ry = OY + cy * CELL;
           const nx = clamp(x, rx, rx + CELL), ny = clamp(y, ry, ry + CELL);
@@ -413,32 +419,66 @@ class Game {
     return false;
   }
 
-  cellBlocked(cx, cy) {
+  cellBlocked(cx, cy, ignoreRocks) {
     const room = this.room;
     if (cx < 0 || cy < 0 || cx >= ROOM_W || cy >= ROOM_H) return true;
-    if (room.rocks.has(cx + ',' + cy)) return true;
+    if (!ignoreRocks && room.rocks.has(cx + ',' + cy)) return true;
     for (const poop of room.poops) if (poop.cx === cx && poop.cy === cy && poop.hp > 0) return true;
     return false;
   }
 
   moveEntity(e, dx, dy) {
+    const opts = { fly: !!(e.def && e.def.flying) };
     // по осям отдельно — скольжение вдоль препятствий
     if (dx) {
-      if (!this.blockedAt(e.x + dx, e.y, e.r)) e.x += dx;
+      if (!this.blockedAt(e.x + dx, e.y, e.r, opts)) e.x += dx;
       else {
         const step = Math.sign(dx) * 1;
-        while (Math.abs(dx) > 0 && !this.blockedAt(e.x + step, e.y, e.r)) { e.x += step; dx -= step; }
+        while (Math.abs(dx) > 0 && !this.blockedAt(e.x + step, e.y, e.r, opts)) { e.x += step; dx -= step; }
       }
     }
     if (dy) {
-      if (!this.blockedAt(e.x, e.y + dy, e.r)) e.y += dy;
+      if (!this.blockedAt(e.x, e.y + dy, e.r, opts)) e.y += dy;
       else {
         const step = Math.sign(dy) * 1;
-        while (Math.abs(dy) > 0 && !this.blockedAt(e.x, e.y + step, e.r)) { e.y += step; dy -= step; }
+        while (Math.abs(dy) > 0 && !this.blockedAt(e.x, e.y + step, e.r, opts)) { e.y += step; dy -= step; }
       }
     }
     e.x = clamp(e.x, OX + e.r + 2, OX + ROOM_W * CELL - e.r - 2);
     e.y = clamp(e.y, OY + e.r + 2, OY + ROOM_H * CELL - e.r - 2);
+  }
+
+  /* ---------- анти-застревание ----------
+     Если сущность оказалась центром внутри твёрдой клетки (теоретически
+     невозможно, но страховка от софтлока) — переносим в ближайшую
+     свободную клетку. Заодно отдаёт точку для дропа лута. */
+  nearestFreeCell(x, y) {
+    const c0x = clamp(Math.floor((x - OX) / CELL), 0, ROOM_W - 1);
+    const c0y = clamp(Math.floor((y - OY) / CELL), 0, ROOM_H - 1);
+    const seen = new Set([c0x + ',' + c0y]);
+    const q = [[c0x, c0y]];
+    while (q.length) {
+      const [cx, cy] = q.shift();
+      if (!this.cellBlocked(cx, cy)) {
+        return { x: OX + cx * CELL + CELL / 2, y: OY + cy * CELL + CELL / 2 };
+      }
+      for (const d of DIR_ORDER) {
+        const nx = cx + DIRS[d][0], ny = cy + DIRS[d][1];
+        if (nx < 0 || ny < 0 || nx >= ROOM_W || ny >= ROOM_H) continue;
+        const nk = nx + ',' + ny;
+        if (seen.has(nk)) continue;
+        seen.add(nk);
+        q.push([nx, ny]);
+      }
+    }
+    return { x: VIEW_W / 2, y: VIEW_H / 2 };
+  }
+
+  unstickEntity(e) {
+    if (!this.blockedAt(e.x, e.y, e.r, { fly: !!(e.def && e.def.flying) })) return;
+    const p = this.nearestFreeCell(e.x, e.y);
+    e.x = p.x;
+    e.y = p.y;
   }
 
   /* ---------- стрельба ---------- */
@@ -474,7 +514,7 @@ class Game {
       t.x += t.vx * dt; t.y += t.vy * dt;
       t.life -= dt;
       let dead = t.life <= 0;
-      if (!dead && this.blockedAt(t.x, t.y, t.r - 2)) dead = true;
+      if (!dead && this.blockedAt(t.x, t.y, t.r - 2, { ignoreRocks: true })) dead = true;
       if (!dead) {
         // какашки
         for (const poop of this.room.poops) {
@@ -519,7 +559,7 @@ class Game {
       const t = this.etears[i];
       t.x += t.vx * dt; t.y += t.vy * dt;
       t.life -= dt;
-      let dead = t.life <= 0 || this.blockedAt(t.x, t.y, t.r - 2);
+      let dead = t.life <= 0 || this.blockedAt(t.x, t.y, t.r - 2, { ignoreRocks: true });
       if (!dead && dist2(t.x, t.y, this.player.x, this.player.y) < (t.r + this.player.r) * (t.r + this.player.r)) {
         this.damagePlayer(t.dmg, t.x, t.y);
         dead = true;
@@ -683,7 +723,11 @@ class Game {
     if (this.runStats.kills >= 20) Achv.unlock('kills20');
     // фистула-обломки делятся дальше
     if (e.kind === 'fistula_m') this.splitFistula(e, 3, 12, 9, 'fistula_s');
-    if (chance(0.1)) this.dropPickup(e.x, e.y, this.randomDropKind());
+    // лут не должен падать внутри твёрдой клетки
+    if (chance(0.1)) {
+      const dp = this.nearestFreeCell(e.x, e.y);
+      this.dropPickup(dp.x + rnd(-6, 6), dp.y + rnd(-6, 6), this.randomDropKind());
+    }
   }
 
   /* случайный дроп: монеты чаще, ключи и бомбы — вполне реально */
@@ -850,6 +894,8 @@ class Game {
     const p = this.player;
     const room = this.room;
     for (const e of room.enemies) {
+      // страховка: враг не может быть заперт в твёрдой клетке
+      this.unstickEntity(e);
       e.flashT = Math.max(0, e.flashT - dt);
       e.touchCd = Math.max(0, e.touchCd - dt);
       const dx = p.x - e.x, dy = p.y - e.y;

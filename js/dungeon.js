@@ -337,12 +337,21 @@ function populateNormalRoom(room, floorIdx) {
   }
 
   // враги (стартовая комната всегда пустая — она start)
+  // ПРАВИЛО СПАВНА: клетка врага — не камень/какашка/костёр И имеет
+  // хотя бы одного свободного ортогонального соседа (иначе враг может
+  // оказаться навсегда заперт -> комнаты не очистить -> софтлок).
+  const solidAt = (cx, cy) =>
+    room.rocks.has(cx + ',' + cy) ||
+    room.poops.some((pp) => pp.cx === cx && pp.cy === cy) ||
+    room.fires.some((ff) => ff.cx === cx && ff.cy === cy);
   const pool = ENEMY_POOL[floorIdx] || ENEMY_POOL[0];
   const count = rndi(3, 4 + Math.floor(floorIdx / 2));
   for (let i = 0; i < count; i++) {
     const kind = pick(pool);
     const ex = rndi(1, ROOM_W - 2), ey = rndi(1, ROOM_H - 2);
-    if (room.rocks.has(ex + ',' + ey)) continue;
+    if (solidAt(ex, ey)) continue;
+    const freeN = DIR_ORDER.filter((d) => !solidAt(ex + DIRS[d][0], ey + DIRS[d][1]));
+    if (freeN.length < 1) continue;
     room.enemySpecs = room.enemySpecs || [];
     room.enemySpecs.push({ kind, gx: ex, gy: ey });
   }
